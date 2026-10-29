@@ -2,19 +2,16 @@ import { useCallback, useEffect } from 'react';
 
 import { useIntl, defineMessages, FormattedMessage } from 'react-intl';
 
-import classNames from 'classnames';
-
+import {
+  CirclesFourIcon,
+  FileMagnifyingGlassIcon,
+  HashIcon,
+  UsersIcon,
+} from '@phosphor-icons/react';
 import { Helmet } from '@unhead/react/helmet';
 
 import { Column } from '@/flavours/glitch/components/column';
-import { ColumnHeader as LegacyColumnHeader } from '@/flavours/glitch/components/column/header';
 import { ColumnHeader } from '@/flavours/glitch/components/column_header';
-import { isRedesignEnabled } from '@/flavours/glitch/utils/environment';
-import CollectionsIcon from '@/material-icons/400-24px/category.svg?react';
-import FindInPageIcon from '@/material-icons/400-24px/find_in_page.svg?react';
-import PeopleIcon from '@/material-icons/400-24px/group.svg?react';
-import SearchIcon from '@/material-icons/400-24px/search.svg?react';
-import TagIcon from '@/material-icons/400-24px/tag.svg?react';
 import { submitSearch, expandSearch } from 'flavours/glitch/actions/search';
 import type { ApiSearchType } from 'flavours/glitch/api_types/search';
 import { Account } from 'flavours/glitch/components/account';
@@ -28,12 +25,12 @@ import type { Hashtag as HashtagType } from 'flavours/glitch/models/tags';
 import { useAppDispatch, useAppSelector } from 'flavours/glitch/store';
 
 import { CollectionListItem } from '../collections/components/collection_list_item';
-import exploreRedesignClasses from '../explore/redesign.module.scss';
 
 import { SearchSection } from './components/search_section';
 
 const messages = defineMessages({
-  title: { id: 'search_results.title', defaultMessage: 'Search for "{q}"' },
+  searchFor: { id: 'search_results.title', defaultMessage: 'Search for "{q}"' },
+  search: { id: 'navigation_bar.search', defaultMessage: 'Search' },
 });
 
 const INITIAL_PAGE_LIMIT = 10;
@@ -144,7 +141,7 @@ export const SearchResults: React.FC<{ multiColumn: boolean }> = ({
                   key='accounts'
                   title={
                     <>
-                      <Icon id='users' icon={PeopleIcon} />
+                      <Icon id='users' icon={UsersIcon} />
                       <FormattedMessage
                         id='search_results.accounts'
                         defaultMessage='Profiles'
@@ -164,7 +161,7 @@ export const SearchResults: React.FC<{ multiColumn: boolean }> = ({
                   key='collections'
                   title={
                     <>
-                      <Icon id='collections' icon={CollectionsIcon} />
+                      <Icon id='collections' icon={CirclesFourIcon} />
                       <FormattedMessage
                         id='search_results.collections'
                         defaultMessage='Collections'
@@ -190,7 +187,7 @@ export const SearchResults: React.FC<{ multiColumn: boolean }> = ({
                   key='hashtags'
                   title={
                     <>
-                      <Icon id='hashtag' icon={TagIcon} />
+                      <Icon id='hashtag' icon={HashIcon} />
                       <FormattedMessage
                         id='search_results.hashtags'
                         defaultMessage='Hashtags'
@@ -210,7 +207,7 @@ export const SearchResults: React.FC<{ multiColumn: boolean }> = ({
                   key='statuses'
                   title={
                     <>
-                      <Icon id='quote-right' icon={FindInPageIcon} />
+                      <Icon id='quote-right' icon={FileMagnifyingGlassIcon} />
                       <FormattedMessage
                         id='search_results.statuses'
                         defaultMessage='Posts'
@@ -243,12 +240,7 @@ export const SearchResults: React.FC<{ multiColumn: boolean }> = ({
 
   const extraStickyHeaderContent = (
     <>
-      <div
-        className={classNames(
-          'explore__search-header',
-          isRedesignEnabled() && exploreRedesignClasses.searchHeader,
-        )}
-      >
+      <div className='explore__search-header'>
         <Search singleColumn initialValue={trimmedValue} key={trimmedValue} />
       </div>
 
@@ -294,51 +286,41 @@ export const SearchResults: React.FC<{ multiColumn: boolean }> = ({
     </>
   );
 
-  const pageTitle = intl.formatMessage(messages.title, { q });
+  const pageTitle = q
+    ? intl.formatMessage(messages.searchFor, { q })
+    : intl.formatMessage(messages.search);
 
   return (
     <Column bindToDocument={!multiColumn} label={pageTitle}>
-      {isRedesignEnabled() ? (
-        <ColumnHeader
-          title={pageTitle}
-          extraStickyContent={extraStickyHeaderContent}
-        />
-      ) : (
-        <LegacyColumnHeader
-          icon={'search'}
-          iconComponent={SearchIcon}
-          title={pageTitle}
-          multiColumn={multiColumn}
-          scrollTopOnClick
-          appendContent={extraStickyHeaderContent}
-        />
-      )}
+      <ColumnHeader
+        title={pageTitle}
+        extraStickyContent={extraStickyHeaderContent}
+      />
 
-      <div className='explore__search-results' data-nosnippet>
-        <ScrollableList
-          scrollKey='search-results'
-          isLoading={isLoading}
-          showLoading={isLoading && !results}
-          onLoadMore={handleLoadMore}
-          hasMore={hasMore}
-          emptyMessage={
-            trimmedValue.length > 0 ? (
-              <FormattedMessage
-                id='search_results.no_results'
-                defaultMessage='No results.'
-              />
-            ) : (
-              <FormattedMessage
-                id='search_results.no_search_yet'
-                defaultMessage='Try searching for posts, profiles or hashtags.'
-              />
-            )
-          }
-          bindToDocument
-        >
-          {filteredResults}
-        </ScrollableList>
-      </div>
+      <ScrollableList
+        noSnippet
+        scrollKey='search-results'
+        isLoading={isLoading}
+        showLoading={isLoading && !results}
+        onLoadMore={handleLoadMore}
+        hasMore={hasMore}
+        emptyMessage={
+          trimmedValue.length > 0 ? (
+            <FormattedMessage
+              id='search_results.no_results'
+              defaultMessage='No results.'
+            />
+          ) : (
+            <FormattedMessage
+              id='search_results.no_search_yet'
+              defaultMessage='Try searching for posts, profiles or hashtags.'
+            />
+          )
+        }
+        bindToDocument
+      >
+        {filteredResults}
+      </ScrollableList>
 
       <Helmet>
         <title>{pageTitle}</title>

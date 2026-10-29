@@ -29,10 +29,18 @@ import { FOCUS_TARGET } from '@/flavours/glitch/components/navigation_focus_targ
 import { ComposeRedesignButton } from '@/flavours/glitch/features/compose/redesign/trigger';
 import { useAccount } from '@/flavours/glitch/hooks/useAccount';
 import { useIdentity } from '@/flavours/glitch/identity_context';
+import {
+  registrationsOpen,
+  sso_redirect,
+  trendsEnabled,
+} from '@/flavours/glitch/initial_state';
 import { useAppDispatch, useAppSelector } from '@/flavours/glitch/store';
-import { invokeVirtualIosKeyboard } from '@/flavours/glitch/utils/invoke_virtual_ios_keyboard';
 
-import { RedesignNavigationPanel, useNotificationsCount } from '.';
+import {
+  RedesignNavigationPanel,
+  useNotificationsCount,
+  handleSearchLinkClick,
+} from '.';
 import { AccountMenuItems } from './account_card_and_menu';
 import { LogoLockup } from './header';
 import classes from './mobile_nav.module.scss';
@@ -49,6 +57,14 @@ export const RedesignMobileNavigation: React.FC = () => {
     dispatch(openNavigation());
   }, [dispatch]);
 
+  // Hide the mobile sign-up button if registrations are closed or
+  // SSO is used (as there's not much room for a detailed label)
+  const hasSignUpButton = !sso_redirect && !registrationsOpen;
+
+  const signupUrl = useAppSelector(
+    (state) => state.server.server.item?.registrations.url ?? '/auth/sign_up',
+  );
+
   return (
     <>
       {signedIn ? (
@@ -59,11 +75,11 @@ export const RedesignMobileNavigation: React.FC = () => {
             </MobileNavLink>
             <MobileNavLink
               to={{
-                pathname: '/explore',
+                pathname: trendsEnabled ? '/explore' : '/search',
                 state: { focusTarget: FOCUS_TARGET.SEARCH },
               }}
               iconComponent={MagnifyingGlassIcon}
-              onClick={invokeVirtualIosKeyboard}
+              onClick={handleSearchLinkClick}
             >
               <FormattedMessage id='tabs_bar.search' defaultMessage='Search' />
             </MobileNavLink>
@@ -117,18 +133,21 @@ export const RedesignMobileNavigation: React.FC = () => {
             className={classNames(classes.floatingCard, classes.loggedOutInfo)}
           >
             <LogoLockup className={classes.logoLockup} />
-            <Button
-              as='a'
-              href='/auth/sign_up'
-              variant='solid'
-              size='sm'
-              className={classes.signUpButton}
-            >
-              <FormattedMessage
-                id='server_banner.sign_up'
-                defaultMessage='Sign up'
-              />
-            </Button>
+            {hasSignUpButton && (
+              <Button
+                as='a'
+                href={signupUrl}
+                variant='solid'
+                color='accent'
+                size='sm'
+                className={classes.signUpButton}
+              >
+                <FormattedMessage
+                  id='server_banner.sign_up'
+                  defaultMessage='Sign up'
+                />
+              </Button>
+            )}
             <IconButton size='sm' icon={InfoIcon} onClick={openMobileNav}>
               <FormattedMessage id='server_banner.info' defaultMessage='Info' />
             </IconButton>
@@ -253,6 +272,7 @@ const SlideOutNavigation: React.FC = () => {
       className={classes.slideOutWrapper}
       data-is-open={isOpen}
       ref={overlayRef}
+      inert={!isOpen}
     >
       <animated.div className={classes.slideOut} {...bind()} style={{ x }}>
         <RedesignNavigationPanel mode='slide-out' />

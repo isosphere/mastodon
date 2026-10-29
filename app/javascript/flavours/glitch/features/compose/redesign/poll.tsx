@@ -20,10 +20,8 @@ import {
   Button,
   buttonClasses,
 } from '@/flavours/glitch/components/button/redesign';
-import {
-  ToggleField,
-  TextInput,
-} from '@/flavours/glitch/components/form_fields/redesign';
+import { ToggleField } from '@/flavours/glitch/components/form_fields';
+import { TextInput } from '@/flavours/glitch/components/form_fields/redesign';
 import { useAppSelector, useAppDispatch } from '@/flavours/glitch/store';
 import { DAY, HOUR, MINUTE } from '@/flavours/glitch/utils/time';
 
@@ -119,10 +117,7 @@ export const ComposePoll: React.FC = () => {
     useCallback(
       (event) => {
         dispatch(
-          changePollSettings(
-            Number.parseInt(event.target.value) / 1000,
-            multiple,
-          ),
+          changePollSettings(Number.parseInt(event.target.value), multiple),
         );
       },
       [dispatch, multiple],
@@ -260,7 +255,6 @@ const ComposePollOption: React.FC<{
           number: index + 1,
         })}
         maxLength={50}
-        // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus={index === 0}
         data-index={index}
         spellCheck

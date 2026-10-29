@@ -61,7 +61,7 @@ const baseMessages = defineMessages({
 const redesignMessages = defineMessages({
   favourite: { id: 'status.like', defaultMessage: 'Like' },
   removeFavourite: { id: 'status.unlike', defaultMessage: 'Unlike' },
-  bookmark: { id: 'status.save', defaultMessage: 'Save' },
+  bookmark: { id: 'status.save', defaultMessage: 'Save post' },
   removeBookmark: { id: 'status.remove_from_saved', defaultMessage: 'Remove from Saved' },
 })
 
@@ -87,6 +87,7 @@ class ActionBar extends PureComponent {
     onBookmark: PropTypes.func.isRequired,
     onDelete: PropTypes.func.isRequired,
     onRevokeQuote: PropTypes.func,
+    onQuote: PropTypes.func,
     onQuotePolicyChange: PropTypes.func,
     onEdit: PropTypes.func.isRequired,
     onDirect: PropTypes.func.isRequired,

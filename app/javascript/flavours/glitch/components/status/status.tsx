@@ -1,13 +1,18 @@
-import { useId, useMemo } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 
 import classNames from 'classnames';
 
 import type { Merge } from 'type-fest';
 
 import type { ExpandedStatusShape } from '@/flavours/glitch/models/status';
-import { selectExpandedStatus } from '@/flavours/glitch/selectors/statuses';
+import { selectStatusLoadingState } from '@/flavours/glitch/selectors/statuses';
 import { createAppSelector, useAppSelector } from '@/flavours/glitch/store';
 
+import type {
+  HotkeyHandlerFunction,
+  HotkeyHandlerMap,
+  HotkeyName,
+} from '../hotkeys';
 import { Hotkeys } from '../hotkeys';
 import { Poll } from '../poll';
 
@@ -35,7 +40,6 @@ type StatusRedesignProps = Merge<
   {
     accountId?: string;
     contextType?: StatusContextType;
-    headerContents?: React.ReactNode;
     variant?: StatusVariant;
   }
 >;
@@ -43,19 +47,28 @@ type StatusRedesignProps = Merge<
 export type StatusVariant = 'feed' | 'thread' | 'page';
 
 const selectStatusReblog = createAppSelector(
-  [(state, id?: string | null) => selectExpandedStatus(state, id ?? undefined)],
-  (status) => {
+  [
+    (
+      state,
+      {
+        statusId,
+        contextType,
+      }: { statusId?: string | null; contextType?: StatusContextType },
+    ) => selectStatusLoadingState(state, { statusId, contextType }),
+  ],
+  ({ status, state }) => {
     if (!status) {
-      return {};
+      return { state };
     }
     if (!status.reblog) {
-      return { status };
+      return { status, state };
     }
 
     const { reblog, ...statusRest } = status;
     return {
       status: reblog,
       parent: statusRest,
+      state,
     };
   },
 );
@@ -75,13 +88,13 @@ export const StatusRedesign: React.FC<StatusRedesignProps> = ({
   withDismiss,
   onOpen,
   showThread,
-  headerContents,
+  shouldHighlightOnMount,
   variant = contextToVariant(contextType),
   nextId,
 }) => {
   // Select data from store
   const { status, parent } = useAppSelector((state) =>
-    selectStatusReblog(state, id),
+    selectStatusReblog(state, { statusId: id, contextType }),
   );
   const statusId = status?.id;
 
@@ -116,6 +129,14 @@ export const StatusRedesign: React.FC<StatusRedesignProps> = ({
     onOpen,
   });
 
+  const [hotkeyHandlers, setHotkeyHandlers] = useState<HotkeyHandlerMap>({});
+  const registerHotkey = useCallback(
+    (hotkey: HotkeyName, handler: HotkeyHandlerFunction) => {
+      setHotkeyHandlers((prev) => ({ ...prev, [hotkey]: handler }));
+    },
+    [],
+  );
+
   if (!status) {
     return null; // loading state
   }
@@ -126,6 +147,8 @@ export const StatusRedesign: React.FC<StatusRedesignProps> = ({
     muted,
     unfocusable,
     'data-id': id,
+    'data-variant': variant,
+    handlers: hotkeyHandlers,
   };
 
   const isHidden =
@@ -134,7 +157,10 @@ export const StatusRedesign: React.FC<StatusRedesignProps> = ({
 
   if (hidden) {
     return (
-      <StatusHotkeys {...hotkeysProps}>
+      <StatusHotkeys
+        {...hotkeysProps}
+        className={classNames(!muted && 'focusable')}
+      >
         <span>{status.account.display_name || status.account.username}</span>
         {status.spoiler_text && <span>{status.spoiler_text}</span>}
         {!isHidden && <span>{status.content}</span>}
@@ -143,21 +169,24 @@ export const StatusRedesign: React.FC<StatusRedesignProps> = ({
   }
 
   return (
-    <StatusContext.Provider value={{ id, contextType }}>
+    <StatusContext.Provider
+      value={{ id, contextType, registerHotkeyCallback: registerHotkey }}
+    >
       <StatusHotkeys
         {...hotkeysProps}
         onClick={onOpenClick}
+        onAuxClick={onOpenClick}
         className={classNames(
           classes.root,
+          variant === 'feed' && classes.variantFeed,
           variant === 'thread' && classes.variantThread,
           variant === 'page' && classes.variantPage,
           isQuotedPost && classes.isQuote,
+          shouldHighlightOnMount && classes.isHighlighted,
           status.visibility === 'direct' && classes.isMessage,
-          variant === 'thread' &&
-            isNextReplyingToMe &&
-            !showThread &&
-            classes.connectNextReply,
+          !muted && 'focusable',
         )}
+        tabIndex={unfocusable ? undefined : -1}
         data-featured={featured ? 'true' : null}
         aria-label={screenReaderText}
         data-nosnippet={status.account.noindex || undefined}
@@ -171,68 +200,78 @@ export const StatusRedesign: React.FC<StatusRedesignProps> = ({
           />
         )}
 
-        <StatusRedesignHeader status={status} className={classes.header}>
-          {headerContents}
-        </StatusRedesignHeader>
-
-        <TranslateButton status={status} onTranslate={onTranslate} />
-
-        <StatusWarning
-          statusId={status.id}
-          dismissedFilter={showDespiteFilter}
-          onFilterToggle={onFilterToggle}
-          wrapperId={contentWrapperId}
-        />
+        <StatusRedesignHeader status={status} featured={featured} />
 
         <div
           className={classNames(
-            classes.contentWrapper,
-            isHidden && classes.isFiltered,
+            classes.mainWrapper,
+            variant === 'thread' &&
+              isNextReplyingToMe &&
+              !showThread &&
+              classes.connectNextReply,
           )}
-          id={contentWrapperId}
-          inert={isHidden}
         >
-          <StatusContent
-            status={status}
-            statusContent={statusContent}
-            onReadMore={onOpenCallback}
-            onTranslate={onTranslate}
-            collapsible
-          >
-            {!!status.poll && (
-              <Poll
-                pollId={status.poll}
-                statusUrl={status.uri}
-                accountId={status.account.id}
-                lang={status.translation?.language ?? status.language}
-              />
-            )}
+          <TranslateButton status={status} onTranslate={onTranslate} />
 
-            <StatusAttachments statusId={status.id} />
-
-            {children}
-          </StatusContent>
-
-          <StatusHashtagBar
-            hashtags={hashtagsInBar}
-            accountId={status.account.id}
+          <StatusWarning
+            statusId={status.id}
+            dismissedFilter={showDespiteFilter}
+            onFilterToggle={onFilterToggle}
+            wrapperId={contentWrapperId}
           />
-        </div>
 
-        {(variant === 'page' || (showActions && !isQuotedPost)) && (
-          <footer className={classes.footer}>
-            {showActions && !isQuotedPost && (
-              <StatusActionBar
-                statusId={status.id}
-                withDismiss={withDismiss}
-                withCounters={withCounters}
-                onlyResponses={variant === 'page'}
-              />
+          <div
+            className={classNames(
+              classes.contentWrapper,
+              classes.contentWarningBlur,
+              isHidden && classes.contentWarningBlurActive,
+              !showDespiteFilter && isFiltered && classes.isFiltered,
             )}
+            id={contentWrapperId}
+            inert={isHidden}
+          >
+            <StatusContent
+              status={status}
+              statusContent={statusContent}
+              onReadMore={onOpenCallback}
+              onTranslate={onTranslate}
+              collapsible={variant !== 'page'}
+            >
+              {!!status.poll && (
+                <Poll
+                  pollId={status.poll}
+                  statusUrl={status.uri}
+                  accountId={status.account.id}
+                  lang={status.translation?.language ?? status.language}
+                />
+              )}
 
-            {variant === 'page' && <StatusMeta status={status} />}
-          </footer>
-        )}
+              <StatusAttachments statusId={status.id} />
+
+              {children}
+            </StatusContent>
+
+            <StatusHashtagBar
+              hashtags={hashtagsInBar}
+              accountId={status.account.id}
+            />
+          </div>
+
+          {(variant === 'page' || (showActions && !isQuotedPost)) && (
+            <footer className={classes.footer}>
+              {showActions && !isQuotedPost && (
+                <StatusActionBar
+                  statusId={status.id}
+                  reblogId={parent?.id}
+                  withDismiss={withDismiss}
+                  withCounters={withCounters}
+                />
+              )}
+
+              {variant === 'page' && <StatusMeta status={status} />}
+            </footer>
+          )}
+        </div>
       </StatusHotkeys>
     </StatusContext.Provider>
   );
@@ -241,6 +280,7 @@ export const StatusRedesign: React.FC<StatusRedesignProps> = ({
 interface StatusHotkeysProps {
   children: React.ReactNode;
   status: ExpandedStatusShape;
+  handlers: HotkeyHandlerMap;
   onOpen?: () => void;
   muted?: boolean;
   unfocusable?: boolean;
@@ -252,6 +292,7 @@ const StatusHotkeys = ({
   onOpen,
   muted,
   unfocusable,
+  handlers: registeredHandlers,
   ...props
 }: StatusHotkeysProps & React.ComponentPropsWithoutRef<'article'>) => {
   const { contextType } = useStatusContext();
@@ -278,10 +319,9 @@ const StatusHotkeys = ({
         open: handlers.onOpenCallback,
         openProfile: handlers.onOpenProfile,
         toggleHidden: handlers.onToggleHidden,
-        // TODO: This is handled in a child component, so needs to be fixed.
-        // toggleSensitive: onMediaShowToggle,
         openMedia: handlers.onOpenMedia,
         onTranslate: handlers.onTranslate,
+        ...registeredHandlers,
       }}
       focusable={!unfocusable}
     >
@@ -294,11 +334,11 @@ function contextToVariant(contextType?: StatusContextType): StatusVariant {
   switch (contextType) {
     case 'composer':
     case 'detailed':
-    case 'notifications':
-    case undefined:
       return 'page';
     case 'thread':
       return 'thread';
+    case 'notifications':
+    case undefined:
     default:
       return 'feed';
   }
