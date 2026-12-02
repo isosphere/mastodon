@@ -14,7 +14,7 @@ interface BottomSheetProps extends Omit<
   ComponentPropsWithRef<'dialog'>,
   'onClose'
 > {
-  onClose: (e: Event) => void;
+  onClose: (e?: Event) => void;
 }
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({

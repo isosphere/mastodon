@@ -36,7 +36,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 
 import { Avatar } from '../avatar';
-import { Button } from '../button/redesign';
+import { Button } from '../button';
 import { Card, CardBody, CardTitle, PrimaryCardLink } from '../card';
 import { DisplayName } from '../display_name';
 import { DisplayNameSimple } from '../display_name/simple';
@@ -51,7 +51,7 @@ import {
   useStatusContext,
   useStatusHandlers,
 } from './hooks';
-import { StatusImage } from './image';
+import { StatusImage, StatusImageGrid } from './image';
 import classes from './quote.module.scss';
 import { accountStatusLinkProps, statusLink } from './utils';
 
@@ -119,7 +119,10 @@ export const QuotedStatus: React.FC<{
     return null;
   }
 
-  const statusTo = `/@${status.account.acct}/${status.id}`;
+  const statusTo = {
+    pathname: statusLink(status),
+    state: { reference: 'status' },
+  };
 
   return (
     <Card
@@ -157,23 +160,26 @@ export const QuotedStatus: React.FC<{
         {!disableOpen ? (
           <Link
             {...accountStatusLinkProps(status.account)}
-            className={classes.accountLink}
+            className={classNames(classes.accountLink, classes.accountName)}
           >
             <DisplayName account={status.account} variant='noDomain' />
           </Link>
         ) : (
-          <DisplayName account={status.account} variant='noDomain' />
+          <DisplayName
+            account={status.account}
+            variant='noDomain'
+            className={classes.accountName}
+          />
         )}
       </CardTitle>
 
       <CardBody className={classes.body} noClamp={!clamp}>
-        <PrimaryCardLink
-          as={Link}
-          to={{ pathname: statusLink(status), state: { reference: 'status' } }}
-        >
-          <QuotedStatusBody status={status} />
-        </PrimaryCardLink>
+        <QuotedStatusBody status={status} linkStatus={!onDelete} />
       </CardBody>
+
+      {!disableOpen && (
+        <PrimaryCardLink as={Link} to={statusTo} tabIndex={-1} aria-hidden />
+      )}
 
       {!status.spoilerHtml && <QuotedStatusLink status={status} />}
     </Card>
@@ -182,7 +188,8 @@ export const QuotedStatus: React.FC<{
 
 const QuotedStatusBody: React.FC<{
   status: AccountStatusShape;
-}> = ({ status }) => {
+  linkStatus?: boolean;
+}> = ({ status, linkStatus = true }) => {
   const attachments = status.media_attachments;
   const mainAttachment = attachments.find(
     (
@@ -224,6 +231,8 @@ const QuotedStatusBody: React.FC<{
     selectPlainAccount(state, status.in_reply_to_account_id),
   );
 
+  const { contextType } = useStatusContext();
+
   if (status.spoilerHtml) {
     return (
       <div className={classes.spoiler}>
@@ -245,14 +254,17 @@ const QuotedStatusBody: React.FC<{
 
   // Show reply or thread text.
   let reply: React.ReactNode = null;
-  if (status.in_reply_to_account_id === status.account.id) {
+  if (
+    status.in_reply_to_account_id === status.account.id &&
+    contextType !== 'notifications'
+  ) {
     reply = (
       <FormattedMessage
         id='status.continued_thread'
         defaultMessage='Continued thread'
       />
     );
-  } else if (inReplyToAccount) {
+  } else if (inReplyToAccount && contextType !== 'notifications') {
     reply = (
       <FormattedMessage
         id='status.replied_to'
@@ -264,17 +276,21 @@ const QuotedStatusBody: React.FC<{
     );
   }
 
+  const text = (status.translation?.contentHtml ?? status.contentHtml).trim();
+
   return (
     <>
       {!!reply && <p className={classes.reply}>{reply}</p>}
 
-      <EmojiHTML
-        htmlString={status.translation?.contentHtml ?? status.contentHtml}
-        extraEmojis={status.emojis}
-        lang={status.translation?.language ?? status.language}
-        onElement={onStatusLinksDisabled}
-        extraArgs={status}
-      />
+      {text && (
+        <EmojiHTML
+          htmlString={text}
+          extraEmojis={status.emojis}
+          lang={status.translation?.language ?? status.language}
+          onElement={onStatusLinksDisabled}
+          extraArgs={status}
+        />
+      )}
 
       {poll && (
         <div className={classes.spoiler}>
@@ -305,9 +321,9 @@ const QuotedStatusBody: React.FC<{
       )}
 
       {mainAttachment?.type === 'video' && (
-        <div className={classNames(classes.media, classes.mediaSingle)}>
+        <div className={classes.media}>
           <StatusImage
-            className={classes.image}
+            statusId={linkStatus ? status.id : undefined}
             attachment={mainAttachment}
             sensitive={sensitive}
             aria-label={mainAttachment.description}
@@ -322,24 +338,22 @@ const QuotedStatusBody: React.FC<{
       )}
 
       {imageAttachments.length > 0 && (
-        <div
-          className={classNames(
-            classes.media,
-            imageAttachments.length === 1 && classes.mediaSingle,
-            imageAttachments.length > 1 && classes.mediaGrid,
-          )}
-          data-number={imageAttachments.length}
+        <StatusImageGrid
+          className={classes.media}
+          count={imageAttachments.length}
         >
-          {imageAttachments.map((attachment) => (
+          {imageAttachments.map((attachment, index) => (
             <StatusImage
-              className={classes.image}
+              showAlt
+              statusId={linkStatus ? status.id : undefined}
               attachment={attachment}
               sensitive={sensitive}
               key={attachment.id}
               aria-label={attachment.description}
+              index={index}
             />
           ))}
-        </div>
+        </StatusImageGrid>
       )}
     </>
   );

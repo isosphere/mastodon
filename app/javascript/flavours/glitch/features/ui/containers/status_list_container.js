@@ -34,14 +34,18 @@ const makeGetStatusIds = (pending = false) => createSelector([
     return items;
   },
   (state)           => state.get('statuses'),
+  (_, { type }) => type,
   getRegex,
-], (columnSettings, statusIds, statuses, regex) => {
+], (columnSettings, statusIds, statuses, type, _regex) => {
   return statusIds.filter(id => {
     if (isNonStatusId(id)) return true;
 
     const statusForId = statuses.get(id);
 
-    if (statusForId.get('account') === me) return true;
+    // Filter out private messages from Home and Profile feeds
+    if (['home', 'account'].includes(type) && statusForId.get('visibility') === 'direct') {
+      return false;
+    }
 
     if (columnSettings.getIn(['shows', 'reblog']) === false && statusForId.get('reblog') !== null) {
       return false;
@@ -59,10 +63,12 @@ const makeGetStatusIds = (pending = false) => createSelector([
       return false;
     }
 
+    /* Temporarily(?) disable regex filtering feature
     const searchIndex = statusForId.get('reblog') ? statuses.getIn([statusForId.get('reblog'), 'search_index']) : statusForId.get('search_index');
     if (regex && regex.test(searchIndex)) {
       return false;
     }
+    */
 
     return true;
   });

@@ -17,10 +17,7 @@ import {
   directCompose,
   mentionCompose,
 } from '@/flavours/glitch/actions/compose';
-import {
-  initDomainBlockModal,
-  unblockDomain,
-} from '@/flavours/glitch/actions/domain_blocks';
+import { unblockDomain } from '@/flavours/glitch/actions/domain_blocks';
 import type { StatusInteractionIntent } from '@/flavours/glitch/actions/interactions_typed';
 import { statusInteraction } from '@/flavours/glitch/actions/interactions_typed';
 import { openModal } from '@/flavours/glitch/actions/modal';
@@ -74,11 +71,12 @@ import {
   StatusReplyAllIcon,
   StatusReplyIcon,
 } from './icons';
-import type { StatusContextType } from './types';
+import type { StatusContextType, StatusVariant } from './types';
 
 export const StatusContext = createContext<{
   id?: string | null;
   contextType?: StatusContextType;
+  variant?: StatusVariant;
   registerHotkeyCallback?: (
     hotkey: HotkeyName,
     handler: HotkeyHandlerFunction,
@@ -959,7 +957,16 @@ function getMenuItems({
         if (isDomainBlocking) {
           dispatch(unblockDomain(domain));
         } else {
-          dispatch(initDomainBlockModal(account));
+          dispatch(
+            openModal({
+              modalType: 'DOMAIN_BLOCK',
+              modalProps: {
+                domain,
+                acct: account.acct,
+                accountId: account.id,
+              },
+            }),
+          );
         }
       },
       dangerous: !isDomainBlocking,

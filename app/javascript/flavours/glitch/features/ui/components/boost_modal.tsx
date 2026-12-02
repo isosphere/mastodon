@@ -2,10 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { FormattedMessage } from 'react-intl';
 
-import {
-  Button,
-  CaretIcon,
-} from '@/flavours/glitch/components/button/redesign';
+import { Button, CaretIcon } from '@/flavours/glitch/components/button';
 import { Icon } from '@/flavours/glitch/components/icon';
 import {
   Menu,
@@ -17,12 +14,13 @@ import {
 } from '@/flavours/glitch/components/menu';
 import {
   ModalActions,
+  ModalBody,
   ModalShell,
   ModalTitle,
 } from '@/flavours/glitch/components/modal_shell/redesign';
 import { StatusBoostIcon } from '@/flavours/glitch/components/status/icons';
 import { QuotedStatus } from '@/flavours/glitch/components/status/quote';
-import { ComposeVisibilityButtonText } from '@/flavours/glitch/features/compose/redesign/visibility';
+import { ComposeVisibilityButtonText } from '@/flavours/glitch/features/compose/components/visibility';
 import { useStatus } from '@/flavours/glitch/hooks/useStatus';
 import type { StatusVisibility } from '@/flavours/glitch/models/status';
 import { useAppSelector } from '@/flavours/glitch/store';
@@ -105,7 +103,9 @@ export const BoostModal: React.FC<{
         </span>
       </ModalTitle>
 
-      <QuotedStatus id={statusId} disableOpen />
+      <ModalBody>
+        <QuotedStatus id={statusId} disableOpen />
+      </ModalBody>
 
       <ModalActions>
         <Menu>

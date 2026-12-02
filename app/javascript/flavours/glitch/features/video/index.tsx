@@ -8,7 +8,7 @@ import { useSpring, animated, config } from '@react-spring/web';
 import { throttle } from 'lodash';
 
 import type { DeployPictureInPictureCallback } from '@/flavours/glitch/actions/picture_in_picture';
-import { Button } from '@/flavours/glitch/components/button/redesign';
+import { Button } from '@/flavours/glitch/components/button';
 import { useRevealedMedia } from '@/flavours/glitch/hooks/useRevealedMedia';
 import Forward5Icon from '@/material-icons/400-24px/forward_5-fill.svg?react';
 import FullscreenIcon from '@/material-icons/400-24px/fullscreen.svg?react';
@@ -184,8 +184,6 @@ export const Video: React.FC<{
   startVolume?: number;
   startMuted?: boolean;
   matchedFilters?: string[];
-  letterbox?: boolean;
-  fullwidth?: boolean;
 }> = ({
   preview,
   frameRate = '25',
@@ -208,8 +206,6 @@ export const Video: React.FC<{
   startVolume,
   startMuted,
   matchedFilters,
-  letterbox,
-  fullwidth,
 }) => {
   const intl = useIntl();
   const [currentTime, setCurrentTime] = useState(0);
@@ -795,8 +791,6 @@ export const Video: React.FC<{
           detailed,
           fullscreen,
           editable,
-          letterbox,
-          'full-width': fullwidth,
         })}
         style={{ aspectRatio }}
         ref={playerRef}
@@ -856,6 +850,7 @@ export const Video: React.FC<{
           !editable &&
           !fullscreen &&
           !alwaysVisible &&
+          !onToggleVisibility &&
           revealed && (
             <div
               className={classNames('media-gallery__actions', {
@@ -863,12 +858,12 @@ export const Video: React.FC<{
               })}
             >
               <Button
-                contrastOnMedia
                 size='xs'
-                variant='solid'
+                color='media'
                 className='media-gallery__actions__pill'
                 onClick={toggleReveal}
                 type='button'
+                expandHitArea={3}
               >
                 <FormattedMessage
                   id='media_gallery.hide'

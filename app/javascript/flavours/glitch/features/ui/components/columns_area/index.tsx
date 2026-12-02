@@ -1,10 +1,13 @@
+import { useCallback, useRef } from 'react';
+
 import classNames from 'classnames';
 
-import { Column } from '@/flavours/glitch/components/column';
-import { ComposeRedesignButton } from '@/flavours/glitch/features/compose/redesign/trigger';
-import { DiscoveryPanel } from '@/flavours/glitch/features/discovery_panel';
-import { RedesignNavigationPanel } from '@/flavours/glitch/features/navigation_panel/redesign';
-import { RedesignMobileNavigation } from '@/flavours/glitch/features/navigation_panel/redesign/mobile_nav';
+import { ComposeButton } from '@/flavours/glitch/features/compose/trigger';
+import { NavigationPanel } from '@/flavours/glitch/features/navigation_panel';
+import { MobileNavigation } from '@/flavours/glitch/features/navigation_panel/mobile_nav';
+import { useScrollSensor } from '@/flavours/glitch/hooks/useScrollSensor';
+import { useStorageState } from '@/flavours/glitch/hooks/useStorage';
+import { useIdentity } from '@/flavours/glitch/identity_context';
 import { Footer } from 'flavours/glitch/features/custom_homepage/components/footer';
 
 import { useBreakpoint } from '../../hooks/useBreakpoint';
@@ -21,10 +24,24 @@ export const ColumnsArea: React.FC<{
 }> = ({ children, minimalShell, singleColumn, ref }) => {
   const isMobile = useBreakpoint('openable');
 
+  const { accountId } = useIdentity();
+  const shouldFocusToggleButtonRef = useRef(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useStorageState<boolean>(
+    `navigation-sidebar-collapsed${singleColumn ? '' : '-multi-column'}`,
+    singleColumn ? false : true,
+    { prefix: accountId },
+  );
+  const toggleIsCollapsed = useCallback(() => {
+    shouldFocusToggleButtonRef.current = true;
+    setIsSidebarCollapsed(!isSidebarCollapsed);
+  }, [isSidebarCollapsed, setIsSidebarCollapsed]);
+
+  const multiColScrollSensor = useScrollSensor();
+
   if (minimalShell) {
     return (
       <div ref={ref} className={classNames(classes.root, classes.rootMinimal)}>
-        {isMobile && <RedesignMobileNavigation />}
+        {isMobile && <MobileNavigation />}
         <div className={classes.main}>
           <div>{children}</div>
 
@@ -36,32 +53,45 @@ export const ColumnsArea: React.FC<{
 
   if (singleColumn) {
     return (
-      <div ref={ref} className={classes.root}>
+      <div
+        ref={ref}
+        className={classes.root}
+        data-collapsed={isSidebarCollapsed}
+      >
         <div className={classes.navigationWrapper}>
-          <RedesignNavigationPanel />
+          <NavigationPanel
+            collapsed={isSidebarCollapsed}
+            onToggleCollapsed={toggleIsCollapsed}
+            shouldFocusToggleButtonRef={shouldFocusToggleButtonRef}
+          />
         </div>
-        {isMobile ? <RedesignMobileNavigation /> : <ComposeRedesignButton />}
+        {isMobile ? <MobileNavigation /> : <ComposeButton />}
 
         <main className={classes.main}>{children}</main>
-
-        <div className={classes.discoveryWrapper}>
-          <DiscoveryPanel />
-        </div>
       </div>
     );
   }
 
   return (
-    <main ref={ref} className={multiColClasses.root}>
-      <div className={multiColClasses.navigationWrapper}>
-        <RedesignNavigationPanel multiColumn />
+    <main
+      ref={ref}
+      className={multiColClasses.root}
+      data-collapsed={isSidebarCollapsed}
+    >
+      <div
+        className={multiColClasses.navigationWrapper}
+        data-is-scrolled={!multiColScrollSensor.isInViewport}
+      >
+        <NavigationPanel
+          multiColumn
+          collapsed={isSidebarCollapsed}
+          onToggleCollapsed={toggleIsCollapsed}
+          shouldFocusToggleButtonRef={shouldFocusToggleButtonRef}
+        />
       </div>
-      <ComposeRedesignButton />
+      {multiColScrollSensor.sensor}
+      <ComposeButton />
       <MultiColumnContent>{children}</MultiColumnContent>
-
-      <Column className={multiColClasses.discoveryColumn}>
-        <DiscoveryPanel />
-      </Column>
     </main>
   );
 };
